@@ -1,5 +1,5 @@
 use crate::config::{SiteConfig, ToolMeta};
-use crate::markdown::{render_markdown, resolve_wikilinks, slugify, split_frontmatter, Page};
+use crate::markdown::{render_markdown_with_toc, resolve_wikilinks, slugify, split_frontmatter, Page, TocEntry};
 use regex::Regex;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -216,7 +216,8 @@ pub fn build_static_pages(
                     let (processed_md, _) =
                         resolve_wikilinks(md_body, &source_label, valid_wiki_slugs);
 
-                    let html_content = render_markdown(&processed_md);
+                    let (html_content, toc) = render_markdown_with_toc(&processed_md);
+                    let page_sidebar = prepend_toc_to_sidebar(sidebar_html, &toc);
 
                     let title = if meta.title.is_empty() {
                         slug.to_string()
@@ -229,7 +230,7 @@ pub fn build_static_pages(
                     let body = format!("<article><h1>{}</h1><hr>{}</article>", title, html_content);
                     fs::write(
                         target_dir.join("index.html"),
-                        wrap_layout(&title, &body, sidebar_html, config),
+                        wrap_layout(&title, &body, &page_sidebar, config),
                     )
                     .unwrap();
 
@@ -509,5 +510,42 @@ pub fn wrap_layout(
         nav_links.join(" | "),
         body,
         sidebar_html
+    )
+}
+
+pub fn render_toc_box(toc: &[TocEntry]) -> String {
+    if toc.is_empty() {
+        return String::new();
+    }
+
+    let items: Vec<String> = toc
+        .iter()
+        .map(|entry| {
+            let indent_class = format!("toc-l{}", entry.level);
+            format!(
+                r##"<li class="{}"><a href="#{}">{}</a></li>"##,
+                indent_class, entry.id, entry.text
+            )
+        })
+        .collect();
+
+    format!(
+        r#"<section class="sidebar-box toc-box">
+            <h3>Inhalt</h3>
+            <ul class="sidebar-toc">{}</ul>
+        </section>"#,
+        items.join("\n")
+    )
+}
+
+pub fn prepend_toc_to_sidebar(sidebar_html: &str, toc: &[TocEntry]) -> String {
+    let toc_html = render_toc_box(toc);
+    if toc_html.is_empty() {
+        return sidebar_html.to_string();
+    }
+    sidebar_html.replacen(
+        r#"<aside class="sidebar">"#,
+        &format!(r#"<aside class="sidebar">{}"#, toc_html),
+        1,
     )
 }

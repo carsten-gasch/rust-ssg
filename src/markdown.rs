@@ -23,7 +23,15 @@ pub struct Page {
     pub meta: Frontmatter,
     pub raw_md: String,
     pub html_content: String,
+    pub toc: Vec<TocEntry>,
     pub url: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct TocEntry {
+    pub level: u8,
+    pub text:String,
+    pub id:String,
 }
 
 pub fn parse_markdown_file(path: &Path, section: &str) -> Option<Page> {
@@ -39,6 +47,7 @@ pub fn parse_markdown_file(path: &Path, section: &str) -> Option<Page> {
         meta,
         raw_md: md_body.to_string(),
         html_content: String::new(),
+        toc:Vec::new(),
         url,
     })
 }
@@ -55,7 +64,7 @@ pub fn split_frontmatter(raw: &str) -> (Frontmatter, &str) {
     (Frontmatter::default(), raw)
 }
 
-pub fn render_markdown(md: &str) -> String {
+pub fn render_markdown_with_toc(md: &str) -> (String, Vec<TocEntry>) {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
@@ -66,9 +75,52 @@ pub fn render_markdown(md: &str) -> String {
     options.insert(Options::ENABLE_SMART_PUNCTUATION);
 
     let parser = Parser::new_ext(md, options);
-    let mut html_content = String::new();
-    html::push_html(&mut html_content, parser);
-    html_content
+    let mut raw_html = String::new();
+    html::push_html(&mut raw_html, parser);
+
+    // Überschriften (h2-h6) parsen, ggf. id="..." ergänzen und TOC sammeln
+    let heading_re = Regex::new(r"(?s)<h([2-6])([^>]*)>(.*?)</h[2-6]>").unwrap();
+    let id_re = Regex::new(r#"id="([^"]+)""#).unwrap();
+    let tag_strip_re = Regex::new(r"<[^>]+>").unwrap();
+
+    let mut toc = Vec::new();
+    let mut used_ids: HashSet<String> = HashSet::new();
+
+    let html_with_ids = heading_re
+        .replace_all(&raw_html, |caps: &regex::Captures| {
+            let level: u8 = caps[1].parse().unwrap_or(2);
+            let attrs = &caps[2];
+            let inner_html = &caps[3];
+
+            let plain_text = tag_strip_re.replace_all(inner_html, "").trim().to_string();
+
+            let (final_id, final_attrs) = if let Some(id_cap) = id_re.captures(attrs) {
+                let existing = id_cap[1].to_string();
+                used_ids.insert(existing.clone());
+                (existing, attrs.to_string())
+            } else {
+                let base_id = slugify(&plain_text);
+                let mut candidate = base_id.clone();
+                let mut counter = 2;
+                while used_ids.contains(&candidate) {
+                    candidate = format!("{}-{}", base_id, counter);
+                    counter += 1;
+                }
+                used_ids.insert(candidate.clone());
+                (candidate.clone(), format!(r#"{} id="{}""#, attrs, candidate))
+            };
+
+            toc.push(TocEntry {
+                level,
+                text: plain_text,
+                id: final_id,
+            });
+
+            format!("<h{}{}>{}</h{}>", level, final_attrs, inner_html, level)
+        })
+        .to_string();
+
+    (html_with_ids, toc)
 }
 
 pub fn resolve_wikilinks(

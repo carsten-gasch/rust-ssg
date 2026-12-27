@@ -12,11 +12,11 @@ use walkdir::WalkDir;
 
 use crate::config::load_site_config;
 use crate::fs_utils::copy_dir_all;
-use crate::markdown::{parse_markdown_file, render_markdown, resolve_wikilinks, slugify, Page};
+use crate::markdown::{parse_markdown_file, render_markdown_with_toc, resolve_wikilinks, slugify, Page};
 use crate::render::{
     build_blog_index_page, build_index_page, build_static_pages, build_taxonomy_pages,
     build_tools_index_page, build_wiki_index_page, render_sidebar_html, sync_tools_layout,
-    wrap_layout,
+    wrap_layout,prepend_toc_to_sidebar
 };
 use crate::server::start_server;
 
@@ -97,7 +97,9 @@ fn main() {
             }
         }
 
-        page.html_content = render_markdown(&processed_md);
+        let (html, toc) = render_markdown_with_toc(&processed_md);
+        page.html_content = html;
+        page.toc = toc;
     }
 
     // 3. Taxonomien sammeln
@@ -181,7 +183,8 @@ fn main() {
             backlinks_html
         );
 
-        let full_html = wrap_layout(&page.meta.title, &body, &sidebar_html, &config);
+        let page_sidebar = prepend_toc_to_sidebar(&sidebar_html, &page.toc);
+        let full_html = wrap_layout(&page.meta.title, &body, &page_sidebar, &config);
         fs::write(page_dir.join("index.html"), full_html).unwrap();
     }
 
