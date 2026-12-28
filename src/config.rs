@@ -24,8 +24,16 @@ fn default_tool_order() -> i32 {
 pub struct SiteConfig {
     #[serde(default = "default_site_title")]
     pub title: String,
+    #[serde(default)]
+    pub logo: String,
+    #[serde(default)]
+    pub logo_style: String, //icon oder banner
     #[serde(default = "default_nav")]
     pub nav: Vec<NavItem>,
+}
+
+fn default_logo_style() -> String {
+    "icon".to_string()
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,6 +63,8 @@ impl Default for SiteConfig {
     fn default() -> Self {
         Self {
             title: default_site_title(),
+            logo: String::new(),
+            logo_style: default_logo_style(),
             nav: default_nav(),
         }
     }

@@ -6,7 +6,7 @@ use walkdir::WalkDir;
 
 use crate::config::{SiteConfig, ToolMeta};
 use crate::markdown::{
-    render_markdown_with_toc, resolve_wikilinks, slugify, split_frontmatter, Page, TocEntry,
+    Page, TocEntry, render_markdown_with_toc, resolve_wikilinks, slugify, split_frontmatter,
 };
 use regex::Regex;
 
@@ -124,13 +124,8 @@ pub fn wrap_layout(
     sidebar_html: &str,
     config: &SiteConfig,
 ) -> String {
-    let nav_links: Vec<String> = config
-        .nav
-        .iter()
-        .map(|item| format!(r#"<a href="{}">{}</a>"#, item.url, item.label))
-        .collect();
-
     let full_title = format!("{} | {}", page_title, config.title);
+    let header_html = render_header_html(config);
 
     format!(
         r#"<!DOCTYPE html>
@@ -142,9 +137,7 @@ pub fn wrap_layout(
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <nav>
         {}
-    </nav>
     <div class="layout">
         <main>
             {}
@@ -160,10 +153,7 @@ pub fn wrap_layout(
     </footer>
 </body>
 </html>"#,
-        full_title,
-        nav_links.join(" | "),
-        body,
-        sidebar_html
+        full_title, header_html, body, sidebar_html
     )
 }
 
@@ -588,12 +578,13 @@ pub fn sync_tools_layout(out_dir: &Path, config: &SiteConfig) {
         return;
     }
 
-    let nav_links: Vec<String> = config
-        .nav
-        .iter()
-        .map(|item| format!(r#"<a href="{}">{}</a>"#, item.url, item.label))
-        .collect();
-    let nav_html = format!("<nav>\n        {}\n    </nav>", nav_links.join(" | "));
+    // let nav_links: Vec<String> = config
+    //     .nav
+    //     .iter()
+    //     .map(|item| format!(r#"<a href="{}">{}</a>"#, item.url, item.label))
+    //     .collect();
+    let nav_html = render_header_html(config);
+    // let nav_html = format!("<nav>\n        {}\n    </nav>", nav_links.join(" | "));
 
     let footer_html = r#"<footer>
         <hr>
@@ -617,5 +608,44 @@ pub fn sync_tools_layout(out_dir: &Path, config: &SiteConfig) {
                 }
             }
         }
+    }
+}
+
+fn render_header_html(config: &SiteConfig) -> String {
+    let nav_links: Vec<String> = config
+        .nav
+        .iter()
+        .map(|item| format!(r#"<a href="{}">{}</a>"#, item.url, item.label))
+        .collect();
+    let nav_html = nav_links.join(" | ");
+
+    if config.logo.is_empty() {
+        return format!("<nav>\n        {}\n    </nav>", nav_html);
+    }
+
+    if config.logo_style == "banner" {
+        format!(
+            r#"<header class="site-header site-header--banner">
+        <a href="/" class="logo-link">
+            <img src="{}" alt="{}" class="site-banner">
+        </a>
+        <nav>
+            {}
+        </nav>
+    </header>"#,
+            config.logo, config.title, nav_html
+        )
+    } else {
+        format!(
+            r#"<header class="site-header site-header--icon">
+        <a href="/" class="logo-link">
+            <img src="{}" alt="{}" class="site-logo">
+        </a>
+        <nav>
+            {}
+        </nav>
+    </header>"#,
+            config.logo, config.title, nav_html
+        )
     }
 }
