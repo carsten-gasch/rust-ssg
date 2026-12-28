@@ -2,12 +2,28 @@ use serde::Deserialize;
 use std::fs;
 use std::path::Path;
 
+#[derive(Debug, Deserialize, Default)]
+pub struct ToolMeta {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default = "default_tool_order")]
+    pub order: i32,
+    #[serde(default)]
+    pub hidden: bool,
+}
+
+fn default_tool_order() -> i32 {
+    100
+}
+
 #[derive(Debug, Deserialize)]
 pub struct SiteConfig {
     #[serde(default = "default_site_title")]
     pub title: String,
-    #[serde(default)]
-    pub base_url: String,
     #[serde(default = "default_nav")]
     pub nav: Vec<NavItem>,
 }
@@ -39,28 +55,9 @@ impl Default for SiteConfig {
     fn default() -> Self {
         Self {
             title: default_site_title(),
-            base_url: String::new(),
             nav: default_nav(),
         }
     }
-}
-
-#[derive(Debug, Deserialize, Default)]
-pub struct ToolMeta {
-    #[serde(default)]
-    pub title: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub category: String,
-    #[serde(default = "default_tool_order")]
-    pub order: i32,
-    #[serde(default)]
-    pub hidden: bool,
-}
-
-fn default_tool_order() -> i32 {
-    100
 }
 
 pub fn load_site_config(site_dir: &Path) -> SiteConfig {
