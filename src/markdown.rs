@@ -1,4 +1,4 @@
-use pulldown_cmark::{html, Options, Parser};
+use pulldown_cmark::{Options, Parser, html};
 use regex::Regex;
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -30,15 +30,15 @@ pub struct Page {
 #[derive(Debug, Clone)]
 pub struct TocEntry {
     pub level: u8,
-    pub text:String,
-    pub id:String,
+    pub text: String,
+    pub id: String,
 }
 
 pub fn parse_markdown_file(path: &Path, section: &str) -> Option<Page> {
     let raw = fs::read_to_string(path).ok()?;
     let (meta, md_body) = split_frontmatter(&raw);
 
-    let slug = path.file_stem()?.to_str()?.to_string();
+    let slug = slugify(path.file_stem()?.to_str()?);
     let url = format!("/{}/{}/", section, slug);
 
     Some(Page {
@@ -47,7 +47,7 @@ pub fn parse_markdown_file(path: &Path, section: &str) -> Option<Page> {
         meta,
         raw_md: md_body.to_string(),
         html_content: String::new(),
-        toc:Vec::new(),
+        toc: Vec::new(),
         url,
     })
 }
@@ -107,7 +107,10 @@ pub fn render_markdown_with_toc(md: &str) -> (String, Vec<TocEntry>) {
                     counter += 1;
                 }
                 used_ids.insert(candidate.clone());
-                (candidate.clone(), format!(r#"{} id="{}""#, attrs, candidate))
+                (
+                    candidate.clone(),
+                    format!(r#"{} id="{}""#, attrs, candidate),
+                )
             };
 
             toc.push(TocEntry {
@@ -162,5 +165,5 @@ pub fn slugify(s: &str) -> String {
         .replace('ö', "oe")
         .replace('ü', "ue")
         .replace('ß', "ss")
-        .replace(' ', "-")
+        .replace([' ', '_'], "-")
 }
